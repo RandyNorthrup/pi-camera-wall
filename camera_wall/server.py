@@ -25,7 +25,7 @@ FILES = {
     "/": (WEB / "index.html", "text/html; charset=utf-8"), "/wall.css": (WEB / "wall.css", "text/css; charset=utf-8"),
     "/wall.js": (WEB / "wall.js", "text/javascript; charset=utf-8"), "/nacl.js": (WEB / "nacl.js", "text/javascript; charset=utf-8"),
     "/icon.svg": (WEB / "icon.svg", "image/svg+xml"),
-    "/medium.ttf": (ASSETS / "MPLUS1p-Medium.ttf", "font/ttf"), "/bold.ttf": (ASSETS / "MPLUS1p-Bold.ttf", "font/ttf"),
+    "/wall-medium.ttf": (ASSETS / "MPLUS1p-Medium.ttf", "font/ttf"), "/wall-bold.ttf": (ASSETS / "MPLUS1p-Bold.ttf", "font/ttf"),
 }
 HEADERS = (
     ("X-Content-Type-Options", "nosniff"), ("X-Frame-Options", "DENY"), ("Referrer-Policy", "no-referrer"),

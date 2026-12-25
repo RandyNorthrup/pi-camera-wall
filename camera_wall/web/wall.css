@@ -1,5 +1,5 @@
-@font-face { font-family: "Wall"; src: url("/medium.ttf"); font-weight: 500; }
-@font-face { font-family: "Wall"; src: url("/bold.ttf"); font-weight: 700; }
+@font-face { font-family: "Wall"; src: url("/wall-medium.ttf"); font-weight: 500; }
+@font-face { font-family: "Wall"; src: url("/wall-bold.ttf"); font-weight: 700; }
 :root { color-scheme: light dark; --ground: #f1f2f4; --card: #fff; --key: #e9ebee; --line: #d5d8dd; --text: #1d1f23; --soft: #5d626b; --accent: #0068c0; --on: #fff; --good: #157f3d; --bad: #b3261e; --warn: #fff3d6; }
 @media (prefers-color-scheme: dark) { :root { --ground: #131518; --card: #1f2226; --key: #2d3136; --line: #3b4047; --text: #f4f5f7; --soft: #a3a8b1; --accent: #5cc8fa; --on: #10202b; --good: #6fd18f; --bad: #ff9a8f; --warn: #3a3018; } }
 * { box-sizing: border-box; margin: 0; }
