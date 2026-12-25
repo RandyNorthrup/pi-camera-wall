@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f1f2f4" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#131518" media="(prefers-color-scheme: dark)">
+  <title>Camera Wall</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/wall.css">
+</head>
+<body>
+  <header><h1>Camera Wall</h1><p id="state" role="status"></p></header>
+
+  <main id="enter" hidden>
+    <form class="card" id="code-form">
+      <h2>Type the code from the TV</h2>
+      <p id="code-help">The TV shows six letters and digits. They prove that you are in front of it.</p>
+      <input id="code" class="code" type="text" maxlength="6" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" aria-label="Code from the TV">
+      <p class="error" role="alert"></p>
+      <button class="main">Continue</button>
+      <button type="button" id="show-code">Show the code on the TV</button>
+    </form>
+  </main>
+
+  <main id="join" hidden>
+    <section class="card" id="step-console">
+      <h2>Choose your UniFi console</h2>
+      <p id="searching">Looking for it in your network…</p>
+      <div id="found" class="list"></div>
+      <button type="button" id="search">Look again</button>
+      <form id="host-form">
+        <label for="host">Or type its address</label>
+        <div class="line"><input id="host" type="text" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="192.168.1.1"><button>Next</button></div>
+      </form>
+      <p class="error" role="alert"></p>
+    </section>
+    <form class="card" id="key-form" hidden>
+      <h2>Give the wall a key</h2>
+      <p>The key lets this Raspberry Pi ask <b id="key-host"></b> for the cameras. An administrator makes it once:</p>
+      <ol>
+        <li>Open <a id="key-link" target="_blank" rel="noreferrer noopener"></a> in a browser and sign in as an administrator. The browser warns about the certificate, which is normal for a console.</li>
+        <li>Open <b>Settings</b>, then <b>Control Plane</b>, then <b>Integrations</b>.</li>
+        <li>Choose <b>Create New API Key</b>, and call it Camera Wall.</li>
+        <li>Copy the key. The console shows it only once.</li>
+      </ol>
+      <label for="key">Key</label>
+      <input id="key" type="password" autocomplete="off" spellcheck="false" aria-describedby="key-note">
+      <p id="key-note" class="small">It is encrypted on its way to the Raspberry Pi, stays there, and is never shown again.</p>
+      <p class="error" role="alert"></p>
+      <button class="main">Connect</button>
+      <button type="button" id="other-console">Choose another console</button>
+      <details><summary>Certificate of this console</summary><p class="small">From now on the wall only talks to the console with this fingerprint (SHA-256):</p><p id="pin" class="pin"></p></details>
+    </form>
+    <button type="button" id="back" class="quiet" hidden>Back</button>
+    <button type="button" id="link-instead" class="quiet">I have links to the videos instead</button>
+  </main>
+
+  <main id="wall" hidden>
+    <section class="card warn" id="trouble" hidden>
+      <h2 id="trouble-text"></h2>
+      <p id="trouble-help"></p>
+      <p id="trouble-pin" class="pin"></p>
+      <button type="button" id="trust" class="main" hidden>Yes, this is my console</button>
+      <button type="button" id="new-key" class="main" hidden>Give a new key</button>
+    </section>
+    <section class="card">
+      <h2>Cameras</h2>
+      <p class="small">Tick the ones for the TV. Show points at a camera there, and the arrows change the order.</p>
+      <p id="no-cameras" hidden>The console has no cameras yet.</p>
+      <div id="cameras" class="list"></div>
+    </section>
+    <section class="card" id="look">
+      <h2>On the TV</h2>
+      <label for="layout">Sizes</label><select id="layout"><option value="even">All the same size</option><option value="large">First one large</option></select>
+      <label for="names">Names</label><select id="names"><option value="true">Shown</option><option value="false">Hidden</option></select>
+      <label for="attention">Show a camera large when</label><select id="attention"><option value="off">Never</option><option value="ring">The doorbell rings</option><option value="person">A doorbell or a person</option></select>
+      <div id="stay-row" class="field"><label for="stay">It stays large for</label><select id="stay"></select></div>
+      <div id="turn-row" class="field"><p id="fit" class="small"></p><label for="turn">Each page stays for</label><select id="turn"></select></div>
+    </section>
+    <section class="card" id="console-card">
+      <h2>Console</h2>
+      <p><b id="console-name"></b><br><span id="console-host" class="small"></span></p>
+      <details><summary>Certificate</summary><p id="console-pin" class="pin"></p></details>
+      <button type="button" id="change-key">Use another key</button>
+      <button type="button" id="forget">Forget this console</button>
+    </section>
+    <section class="card" id="no-console" hidden>
+      <h2>Console</h2>
+      <p>The cameras come from links. With a UniFi console, all of its cameras are there by themselves.</p>
+      <button type="button" id="add-console">Connect a UniFi console</button>
+    </section>
+    <details class="card" id="advanced">
+      <summary>Advanced</summary>
+      <form id="link-form">
+        <h2>Add a camera by its link</h2>
+        <p>For an older console, or a camera of another maker. In UniFi Protect, the link is in the settings of the camera, at RTSPS or Share Livestream.</p>
+        <label for="link-name">Name</label><input id="link-name" type="text" maxlength="60" autocomplete="off">
+        <label for="link">Link</label><input id="link" type="text" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="rtsps://192.168.1.1:7441/…">
+        <p class="error" role="alert"></p>
+        <button>Add</button>
+      </form>
+    </details>
+    <button type="button" id="home" class="quiet" hidden>Back to the home screen</button>
+  </main>
+
+  <div id="toast" role="status"></div>
+  <script src="/nacl.js"></script>
+  <script src="/wall.js"></script>
+</body>
+</html>

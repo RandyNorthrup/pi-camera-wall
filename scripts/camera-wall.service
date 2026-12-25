@@ -1,0 +1,29 @@
+# Installed by install.sh, which fills in the user and the folder. With Pi Home it is not needed.
+[Unit]
+Description=Camera Wall, the cameras of a UniFi console on this display
+# There is one display: whoever starts here ends the others.
+Conflicts=getty@tty1.service pi-home.service motion-studio.service motion-games.service
+After=getty@tty1.service systemd-udev-trigger.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=@USER@
+SupplementaryGroups=video render input tty
+WorkingDirectory=@FOLDER@
+Environment=SDL_VIDEODRIVER=kmsdrm
+ExecStart=/usr/bin/python3 -u -m camera_wall
+Restart=always
+RestartSec=2
+TimeoutStopSec=15
+UMask=0077
+NoNewPrivileges=yes
+StandardInput=tty
+StandardOutput=journal
+StandardError=journal
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+
+[Install]
+WantedBy=multi-user.target

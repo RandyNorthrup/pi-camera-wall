@@ -1,0 +1,62 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pi-camera-wall"
+version = "1.0.0"
+description = "Shows the cameras of a UniFi console on a TV with a Raspberry Pi, only within the own network"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+authors = [{ name = "Randy Northrup" }]
+keywords = ["raspberry-pi", "unifi-protect", "camera", "rtsps", "video-wall", "opengl-es"]
+dependencies = [
+    "numpy>=1.24",
+    "pygame>=2.5",
+    "Pillow>=10.0",
+    "qrcode>=7.4",
+    "av>=10.0",
+    "PyNaCl>=1.5",
+    "websocket-client>=1.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.8",
+    "bandit>=1.7",
+    "cryptography>=41",
+]
+
+[tool.setuptools.packages.find]
+include = ["camera_wall*"]
+
+[tool.setuptools.package-data]
+camera_wall = ["assets/*", "web/*"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "S", "B", "UP"]
+ignore = [
+    "E501",  # line length relaxed for readable tables
+    "S104",  # the setup page is for the phones in the network
+    "S603",  # subprocess calls have a fixed program and no shell
+    "S110",  # closing what is broken already
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S105", "S106", "S310", "S607", "E402"]
+"scripts/*" = ["S101", "E402"]
+
+[tool.pytest.ini_options]
+pythonpath = [".", "tests"]
+testpaths = ["tests"]
+addopts = "-v --tb=short"
+
+[tool.bandit]
+exclude_dirs = ["tests"]
+skips = ["B101", "B104", "B110", "B404", "B603"]

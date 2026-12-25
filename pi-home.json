@@ -1,0 +1,8 @@
+{
+  "name": "Camera Wall",
+  "about": "The cameras of a UniFi console",
+  "cover": "docs/cover.jpg",
+  "command": ["python3", "-u", "-m", "camera_wall"],
+  "handover": true,
+  "packages": ["python3-av", "python3-nacl", "python3-websocket"]
+}
