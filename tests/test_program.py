@@ -8,14 +8,15 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.request
 
 from conftest import wait
 import helpers
 import pygame
 import pytest
 
-from camera_wall import __main__ as watcher
 from camera_wall import app
+from camera_wall import watch as watcher
 from camera_wall.gl import GLError
 from camera_wall.settings import Settings
 
@@ -105,9 +106,35 @@ def test_the_whole_program(console, kept, monkeypatch):
     assert not code and len(alive) > 10 and not over.is_set()
 
 
+@pytest.mark.skipif(not os.environ.get("CAMERA_WALL_NEEDS_GL"), reason="opens a window")
+def test_the_real_command(tmp_path):
+    """Exactly as the service and Pi Home start it, until the system ends it."""
+    with socket.create_server(("127.0.0.1", 0)) as free:
+        address = f"127.0.0.1:{free.getsockname()[1]}"
+    with open(tmp_path / "log", "w+", encoding="utf-8") as log:
+        program = subprocess.Popen([sys.executable, "-u", "-m", "camera_wall"], cwd=ROOT, stdout=log, stderr=log,
+                                   env={**os.environ, "HOME": str(tmp_path), "USERPROFILE": str(tmp_path), "CAMERA_WALL_LISTEN": address})
+
+        def answers():
+            try:
+                with urllib.request.urlopen(f"http://{address}/", timeout=2) as page:
+                    return b"Camera Wall" in page.read()
+            except OSError:
+                return False
+
+        try:
+            wait(answers, 30)
+        finally:
+            program.terminate()
+            code = program.wait(20)
+            log.seek(0)
+            text = log.read()
+    assert (code == 0 or sys.platform == "win32") and "has ended" not in text and "Traceback" not in text, text
+
+
 def test_the_watching_process_stays_small():
     """A Raspberry Pi 3 has 1 GB of memory for everything."""
-    heavy = "import sys; import camera_wall.__main__; print(sorted({'av', 'numpy', 'pygame', 'nacl'} & set(sys.modules)))"
+    heavy = "import sys; import camera_wall.watch; print(sorted({'av', 'numpy', 'pygame', 'nacl'} & set(sys.modules)))"
     answer = subprocess.run([sys.executable, "-c", heavy], cwd=ROOT, capture_output=True, text=True, timeout=60, check=True)
     assert answer.stdout.strip() == "[]"
 

@@ -146,10 +146,12 @@ class Settings:
     def set_look(self, values):
         """Take what is possible, and ignore the rest."""
         with self.lock:
+            before = self.look["layout"]
             for name, value in values.items():
                 if name in LOOK and any(type(value) is type(option) and value == option for option in LOOK[name][0]):
                     self.look[name] = value
-            self.fit, self.fine = 0, True
+            if self.look["layout"] != before:
+                self.fit, self.fine = 0, True   # other sizes are other work
             self.save()
 
     def meet_cameras(self, found):

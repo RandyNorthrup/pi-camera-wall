@@ -241,6 +241,17 @@ def test_pages(show, kept, monkeypatch):
     assert wall.page == 0 and names == {("Front door", "Parking lot"), ("Parking lot", "Warehouse")}
 
 
+def test_a_slow_display_counts_what_is_on_it(show, kept, monkeypatch):
+    wall, heard = show(kept), []
+    wait(ready(wall))
+    kept.fit = 2
+    monkeypatch.setattr(wall.keeper, "judge", lambda *facts: heard.append(facts))
+    go(wall, 0.1)
+    wall.slow = True
+    go(wall, 0.1)
+    assert heard[0] == (2, None, False) and heard[-1] == (2, None, True), "two cameras of three are on the page"
+
+
 def test_the_mouse(show, kept):
     wall = show(kept)
     wait(ready(wall))
@@ -251,8 +262,7 @@ def test_the_mouse(show, kept):
     assert wall.big == wall.views[2].id
     go(wall, 0.5)
     wall.frame(0.01, [SimpleNamespace(type=pygame.MOUSEBUTTONDOWN, pos=(5, 5), button=1)])
-    go(wall, 0.5)
-    assert wall.big is None
+    wait(lambda: go(wall, 0.05) or wall.big is None)
 
 
 @pytest.mark.parametrize("trouble, word", [("key", "does not accept the key"), ("changed", "different certificate"), ("away", "does not answer"), ("old", "local interface")])

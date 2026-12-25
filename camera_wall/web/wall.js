@@ -235,10 +235,11 @@ function showWall() {
     if (!$(name).children.length) $(name).append(...state.options[name].map((seconds) => new Option(`${seconds} seconds`, seconds)));
   }
   for (const [name, value] of Object.entries(state.look)) if (document.activeElement !== $(name)) $(name).value = String(value);
-  const pages = Boolean(state.page && state.page < on);
+  const pages = (state.page || 16) < on;
   $("stay-row").hidden = state.look.attention === "off";
   $("turn-row").hidden = !pages;
-  $("fit").textContent = pages ? `This Raspberry Pi manages ${state.page} of these cameras at the same time, so the wall has pages that turn by themselves.` : "";
+  $("more").hidden = !state.page;
+  $("fit").textContent = !pages ? "" : (state.page ? `This Raspberry Pi manages ${state.page} of these cameras at the same time` : "The TV shows up to 16 cameras at the same time") + ", so the wall has pages that turn by themselves.";
   $("console-card").hidden = !console;
   $("no-console").hidden = Boolean(console);
   if (console) {
@@ -301,6 +302,7 @@ for (const name of ["layout", "names", "attention", "stay", "turn"]) {
     await refresh();
   });
 }
+$("more").onclick = () => attempt(async () => { await ask("more"); toast("The wall tries it. That takes a moment."); await refresh(); });
 $("trust").onclick = () => attempt(async () => { await ask("trust"); toast("Good. The wall connects again."); await refresh(); }, $("trouble"));
 const again = () => { joining = true; join(); };
 $("new-key").onclick = $("change-key").onclick = async () => { joining = true; join(); await meet(state.console.host); };

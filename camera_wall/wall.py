@@ -62,6 +62,7 @@ class Wall:
         self.pen, self.pads = pen, Pads()
         self.pads.idle = AWAKE + PAUSE
         self.leave, self.panel = False, None
+        self.slow = False           # set from outside: the display takes too long for a picture
         self.page, self.at, self.since, self.turning = 0, 0, time.monotonic(), None     # turning: (to which page, seconds)
         self.big, self.grown = None, 0.0        # the camera that is large, and how far it has grown
         self.until, self.word = None, ""        # when it gets small again by itself, and why it is large
@@ -229,7 +230,7 @@ class Wall:
         self._turn(dt)
         views, boxes = self._here()
         self.keeper.show(self._seen(views, boxes))
-        self.keeper.judge(1 if self._full else len(views), self._large() if self._full else None)
+        self.keeper.judge(1 if self._full else len(views), self._large() if self._full else None, self.slow)
         fresh = [self._take(view) for view in self.keeper.views if view.now]
         key = self._key(views)
         if not any(fresh) and key == self._drawn:

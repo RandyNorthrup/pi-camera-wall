@@ -17,7 +17,7 @@ The cameras of your UniFi console on a TV, with a Raspberry Pi. You set it up on
 ## What you need
 
 - A UniFi console with UniFi Protect 5.3 or newer, and an administrator of it for one minute. Older consoles and cameras of other makers work through [links](#cameras-by-link).
-- A Raspberry Pi with Raspberry Pi OS Lite, version 12 or 13, in the same network as the console, best with a cable. How many cameras it shows at the same time depends on the model: [measure it](#how-many-cameras).
+- A Raspberry Pi with Raspberry Pi OS Lite, version 13, in the same network as the console, best with a cable. How many cameras it shows at the same time depends on the model: [measure it](#how-many-cameras).
 - A TV.
 
 ## Installation

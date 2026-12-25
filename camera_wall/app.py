@@ -58,8 +58,7 @@ def run(over, alive=lambda: None, *, line=None, port=PORT, host="", hidden=False
             if wall.frame(dt, pygame.event.get()):
                 wall.pen.finish()
                 slow += (time.perf_counter() - began - slow) * 0.05
-            if slow > SLOW:
-                keeper.judge(len(wall.views), wall._large(), slow=True)
+                wall.slow = slow > SLOW
             if keeper.abandoned >= ABANDONED:
                 log.error("too many videos hang. Everything starts again")
                 return AGAIN
@@ -82,6 +81,7 @@ def main(pulse=None, line=None):
             pulse.value = time.monotonic()
 
     alive()
-    code = run(over, alive, line=line)
+    host, _, port = os.environ.get("CAMERA_WALL_LISTEN", "").rpartition(":")    # for tests: ADDRESS:PORT of the setup page
+    code = run(over, alive, line=line, host=host, port=int(port or PORT))
     logging.shutdown()
     os._exit(code)  # threads that wait for a camera have nothing to clean up

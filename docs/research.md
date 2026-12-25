@@ -38,6 +38,7 @@ UniFi devices answer a UDP packet `01 00 00 00` on port 10001, sent to everybody
 | The video chip of the 3 Model B+ decodes H.264 up to 1080p30, and no H.265. | Official: [product brief](https://datasheets.raspberrypi.com/rpi3/raspberry-pi-3-b-plus-product-brief.pdf) |
 | The Raspberry Pi 5 has no hardware for H.264, but manages it with the processor. | Community: [Jeff Geerling](https://www.jeffgeerling.com/blog/2023/answering-some-questions-about-raspberry-pi-5) |
 | Raspberry Pi OS 13 has PyAV 14.2, PyNaCl 1.5 and websocket-client 1.8. | Official: Debian ([av](https://packages.debian.org/trixie/python3-av), [nacl](https://packages.debian.org/trixie/python3-nacl), [websocket](https://packages.debian.org/trixie/python3-websocket)) |
+| Raspberry Pi OS 12 has PyAV 10, which is older than anything that this program was tried with. | Official: Debian ([av](https://packages.debian.org/bookworm/python3-av)) |
 | FFmpeg reaches the video chip through `h264_v4l2m2m` and `/dev/video10`. | **Not verified** with this program. `scripts/bench.py` shows it. If it does not work, the wall decodes with the processor |
 | The H.265 hardware of the Raspberry Pi 4 and 5 | Not used by the wall. FFmpeg reaches it in another way (a *hwaccel* of `v4l2request`) that PyAV of Raspberry Pi OS does not offer in a way that could be tried here |
 

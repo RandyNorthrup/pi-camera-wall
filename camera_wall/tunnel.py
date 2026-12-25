@@ -10,6 +10,7 @@ import select
 import socket
 import ssl
 import threading
+import time
 
 from . import trust
 
@@ -17,6 +18,11 @@ log = logging.getLogger(__name__)
 
 SILENCE = 12.0          # seconds without any data until the console counts as gone
 CHUNK = 65536
+MOST = 1 << 20          # bytes that are passed on at once
+# A console sends each small part of a picture by itself, hundreds in a second. Waking up for every one of them
+# would cost a Raspberry Pi more than decoding, so they are collected for a moment.
+GATHER = 0.02
+CALM = 0.5              # seconds after a request of the decoder in which every answer is passed on at once
 
 
 class Tunnel(threading.Thread):
@@ -55,29 +61,46 @@ class Tunnel(threading.Thread):
 
     def _lead(self, decoder, console):
         decoder.settimeout(SILENCE)
-        silent = 0.0
+        console.setblocking(False)
+        heard = asked = time.monotonic()
         while not self._over:
             ready = [console] if console.pending() else select.select([decoder, console], [], [], 1.0)[0]
-            silent = 0.0 if console in ready else silent + 1.0 if not ready else silent
-            if silent >= SILENCE:
-                return
-            if console in ready:
-                console.setblocking(False)
-                try:
-                    data = console.recv(CHUNK)
-                    if not data:
-                        return
-                    decoder.sendall(data)
-                except ssl.SSLWantReadError:
-                    pass
-                finally:
-                    console.settimeout(SILENCE)
+            now = time.monotonic()
             if decoder in ready:
                 data = decoder.recv(CHUNK)
                 if not data:
                     return
+                asked = now
                 # The console expects its own address in the requests.
+                console.settimeout(SILENCE)
                 console.sendall(data.replace(*self._names))
+                console.setblocking(False)
+            if console in ready:
+                heard = now
+                if now - asked > CALM:
+                    time.sleep(GATHER)
+                data, more = self._read(console)
+                if data:
+                    decoder.sendall(data)
+                if not more:
+                    return
+            elif now - heard > SILENCE:
+                return
+
+    @staticmethod
+    def _read(console):
+        """(everything that has come, whether the connection is still there)"""
+        parts, size = [], 0
+        while size < MOST:
+            try:
+                part = console.recv(CHUNK)
+            except (ssl.SSLWantReadError, ssl.SSLWantWriteError):
+                break
+            if not part:
+                return b"".join(parts), False
+            parts.append(part)
+            size += len(part)
+        return b"".join(parts), True
 
     def close(self):
         self._over = True

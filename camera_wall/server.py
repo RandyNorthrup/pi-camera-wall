@@ -172,6 +172,13 @@ class Actions:
         self.settings.set_look(data)
         return {}
 
+    def do_more(self, _session, _data):
+        """What was too much once may have had another reason."""
+        with self.settings.lock:
+            self.settings.fit, self.settings.fine = 0, True
+            self.settings.save()
+        return {}
+
     def do_point(self, _session, data):
         if not self.keeper.point(data.get("id")):
             raise No("This camera is not there any more.")

@@ -144,6 +144,10 @@ def test_order_look_and_pointing(phone, console):
     assert [(camera["id"], camera["on"]) for camera in phone.ask("state")["cameras"]] == [(three, True), (one, False), (two, True)]
     phone.ask("look", layout="large", names=False, attention="person", stay=60)
     assert Settings().look == {"layout": "large", "names": False, "turn": 15, "attention": "person", "stay": 60}
+    phone.kept.fit, phone.kept.fine = 4, False
+    phone.ask("look", turn=30)
+    assert phone.ask("state")["page"] == 4, "what has been measured stays"
+    assert phone.ask("more") == {} and phone.ask("state")["page"] == 0 and phone.kept.fine
     assert phone.ask("point", id=one) == {}
     wait(lambda: phone.keeper.guest and phone.keeper.guest.stream and phone.keeper.guest.stream.live)
     assert phone.keeper.pointed == one, "also one that does not belong to the wall"

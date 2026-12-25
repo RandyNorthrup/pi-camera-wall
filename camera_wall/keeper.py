@@ -294,6 +294,8 @@ class Keeper:
         with settings.lock:
             if settings.fine and any(view.now == "medium" for view in self.views):
                 settings.fine = False
+            elif settings.fit == 1:
+                return
             else:
                 settings.fit = next((step for step in STEPS if step < tiles), 1)
             settings.save()
