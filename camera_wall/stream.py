@@ -13,7 +13,7 @@ import time
 import av
 
 from . import trust
-from .decoder import Chip, Decoder, plain
+from .decoder import Decoder, plain
 
 log = logging.getLogger(__name__)
 
@@ -44,13 +44,13 @@ class Large(Exception):
 class Stream(threading.Thread):
     """``frame`` is the newest picture. ``visible`` says whether anybody sees it: if not, it only stays connected."""
 
-    def __init__(self, source, *, visible=False, largest=1 << 30, widest=1 << 14, told=lambda kind: None, chip=None):
+    def __init__(self, source, *, visible=False, largest=1 << 30, widest=1 << 14, told=lambda kind: None):
         """``source()`` returns (address for the decoder, something with ``close`` and ``error``, or None).
 
         ``told`` hears "refused", "large" and "changed", in this thread.
         """
         super().__init__(daemon=True, name="stream")
-        self.source, self.told, self.largest, self.widest, self.chip = source, told, largest, widest, chip
+        self.source, self.told, self.largest, self.widest = source, told, largest, widest
         self._visible, self._woken = visible, time.monotonic()
         self.frame, self.count = None, 0
         self.size, self.codec = (0, 0), ""
@@ -135,49 +135,43 @@ class Stream(threading.Thread):
             video = container.streams.video[0]
             decoder = None
             kept, size, best, skip = [], 0, None, True
-            try:
-                for packet in container.demux(video):
-                    self._alive = now = time.monotonic()
-                    if self._over.is_set():
-                        return
-                    if packet.size == 0:
-                        continue
-                    if not self.visible:
-                        # Keep everything since the last complete picture, to be there at once when somebody looks.
-                        if decoder is not None:
-                            decoder.close()
-                            decoder = None
-                        if packet.is_keyframe or size > KEPT[0] or len(kept) > KEPT[1]:
-                            kept, size = [], 0
-                        if packet.is_keyframe or kept:
-                            kept.append(packet)
-                            size += packet.size
-                        self.trouble, best = "", None
-                        continue
-                    if decoder is None:
-                        self._check(video)
-                        decoder, skip = Decoder(video, chip=self.chip), True
-                        self.codec = decoder.name
-                        for old in kept:
-                            skip = skip and not old.is_keyframe
-                            if not skip:
-                                self._decode(decoder, old)
+            for packet in container.demux(video):
+                self._alive = now = time.monotonic()
+                if self._over.is_set():
+                    return
+                if packet.size == 0:
+                    continue
+                if not self.visible:
+                    # Keep everything since the last complete picture, to be there at once when somebody looks.
+                    decoder = None
+                    if packet.is_keyframe or size > KEPT[0] or len(kept) > KEPT[1]:
                         kept, size = [], 0
-                        now = time.monotonic()
-                    # How late this packet is, compared with the quickest one. The clocks of both sides differ a little.
-                    if packet.dts is not None:
-                        ahead = now - float(packet.dts * packet.time_base)
-                        best = ahead if best is None or ahead < best else best + 0.0005
-                        if ahead - best > BEHIND and not skip:
-                            skip, best = True, None
-                            self.late += 1
-                    if skip and not packet.is_keyframe:
-                        continue
-                    skip = False
-                    self._decode(decoder, packet)
-            finally:
-                if decoder is not None:
-                    decoder.close()
+                    if packet.is_keyframe or kept:
+                        kept.append(packet)
+                        size += packet.size
+                    self.trouble, best = "", None
+                    continue
+                if decoder is None:
+                    self._check(video)
+                    decoder, skip = Decoder(video), True
+                    self.codec = decoder.name
+                    for old in kept:
+                        skip = skip and not old.is_keyframe
+                        if not skip:
+                            self._decode(decoder, old)
+                    kept, size = [], 0
+                    now = time.monotonic()
+                # How late this packet is, compared with the quickest one. The clocks of both sides differ a little.
+                if packet.dts is not None:
+                    ahead = now - float(packet.dts * packet.time_base)
+                    best = ahead if best is None or ahead < best else best + 0.0005
+                    if ahead - best > BEHIND and not skip:
+                        skip, best = True, None
+                        self.late += 1
+                if skip and not packet.is_keyframe:
+                    continue
+                skip = False
+                self._decode(decoder, packet)
 
     def _check(self, video):
         width, height = video.codec_context.width, video.codec_context.height
@@ -195,8 +189,3 @@ class Stream(threading.Thread):
             self.size, self.last, self.trouble = (picture.width, picture.height), time.monotonic(), ""
             self.count += 1
         self._alive = time.monotonic()
-
-
-def give_up_on_the_chip():
-    """A decoder hangs in the video chip. From now on everything goes without it."""
-    Chip.broken = True

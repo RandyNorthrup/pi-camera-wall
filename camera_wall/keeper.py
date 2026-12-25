@@ -10,7 +10,7 @@ from . import trust
 from .layout import STEPS
 from .protect import QUALITIES, Console, Trouble
 from .settings import split_link
-from .stream import Stream, give_up_on_the_chip
+from .stream import Stream
 from .tunnel import Tunnel
 
 log = logging.getLogger(__name__)
@@ -218,8 +218,6 @@ class Keeper:
                 stream = view.streams.get(quality)
                 if stream is not None and stream.stuck:
                     log.error("a video hangs, and gets a new thread")
-                    if stream.codec.endswith("m2m"):
-                        give_up_on_the_chip()
                     stream.close()
                     self.abandoned += 1
                     stream = None

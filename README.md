@@ -69,7 +69,7 @@ If there are more cameras than fit, the wall has pages that turn by themselves.
 
 The wall uses the small video of each camera for the tiles, and the large one for a camera that fills the screen. It watches its own work: if that gets too much, it shows fewer cameras on a page instead of stuttering, and the setup page says so.
 
-To see what a Raspberry Pi manages, without a console:
+A Raspberry Pi 3B+ shows 9 small videos (640 x 360) at the same time, 3 of medium size (1280 x 720), or one of 1920 x 1080, all with 30 pictures in a second. Newer ones show more. To see what yours manages, without a console:
 
 ```bash
 cd ~/apps/pi-camera-wall
@@ -79,7 +79,7 @@ SDL_VIDEODRIVER=kmsdrm python3 -u scripts/bench.py --display --quick  # with dra
 sudo systemctl start pi-home
 ```
 
-**Choose the encoding "Standard" (H.264) for the cameras in UniFi Protect** if the Raspberry Pi is a 4 or older. "Enhanced" (H.265) costs far more there, because the wall decodes it without the video chip.
+**Choose the encoding "Standard" (H.264) for the cameras in UniFi Protect** if the Raspberry Pi is a 4 or older. "Enhanced" (H.265) costs far more there.
 
 ## If something does not work
 

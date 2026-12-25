@@ -27,7 +27,7 @@ import av
 import numpy as np
 
 from camera_wall import layout
-from camera_wall.decoder import DEVICE, Chip, Decoder, plain
+from camera_wall.decoder import Decoder, plain
 
 SIZES = {"low": (640, 360, 500_000), "medium": (1280, 720, 2_000_000), "high": (1920, 1080, 6_000_000)}
 COUNTS = (1, 2, 3, 4, 6, 9, 12, 16)
@@ -64,19 +64,17 @@ def clip(width, height, bits, rate, seconds=2):
 class Camera(threading.Thread):
     """Decodes a clip again and again, at the speed of a camera."""
 
-    def __init__(self, data, rate, chip, start, over):
+    def __init__(self, data, rate, start, over):
         super().__init__(daemon=True)
-        self.data, self.rate, self.chip, self.start_at, self.over = data, rate, chip, start, over
-        self.frame, self.count, self.sent, self.late, self.used, self.kind, self.error = None, 0, 0, 0.0, None, "", ""
+        self.data, self.rate, self.start_at, self.over = data, rate, start, over
+        self.frame, self.count, self.sent, self.late, self.kind, self.error = None, 0, 0, 0.0, "", ""
 
     def run(self):
-        decoder = None
         try:
             with av.open(io.BytesIO(self.data), format="mpegts") as file:
                 video = file.streams.video[0]
                 packets = [packet for packet in file.demux(video) if packet.size]
-                decoder = Decoder(video, chip=self.chip)
-                self.used, step = decoder.chip, round(1 / self.rate / video.time_base)
+                decoder, step = Decoder(video), round(1 / self.rate / video.time_base)
                 while not self.over.is_set():
                     packet = packets[self.sent % len(packets)]
                     due = self.start_at + self.sent / self.rate
@@ -90,9 +88,6 @@ class Camera(threading.Thread):
                     self.late = time.monotonic() - due
         except (av.error.FFmpegError, ValueError, OSError, MemoryError) as error:
             self.error = type(error).__name__
-        finally:
-            if decoder is not None:
-                decoder.close()
 
 
 def memory():
@@ -104,10 +99,10 @@ def memory():
         return 0
 
 
-def measure(data, rate, count, chip, seconds, pen=None):
+def measure(data, rate, count, seconds, pen=None):
     """(whether it works, a line about it)"""
     over, start = threading.Event(), time.monotonic() + 0.5
-    cameras = [Camera(data, rate, chip, start + number / count / rate, over) for number in range(count)]
+    cameras = [Camera(data, rate, start + number / count / rate, over) for number in range(count)]
     for camera in cameras:
         camera.start()
     videos, seen, drawn, upload, boxes = [], [-1] * count, 0, 0.0, layout.even(count, 1280, 720)
@@ -143,8 +138,6 @@ def measure(data, rate, count, chip, seconds, pen=None):
         camera.join(5)
     for video in videos:
         video.close()
-    if chip and not all(camera.used for camera in cameras):
-        return False, "the video chip does not take it"
     if errors:
         return False, f"it ends with {', '.join(errors)}"
     good = worst < LATE and pictures > rate * 0.85 and (pen is None or drawn / lasted > min(rate, 25) * 0.9)
@@ -161,7 +154,6 @@ def machine():
         model = platform.machine()
     print(f"{model}, {os.cpu_count()} cores, {platform.platform()}, Python {platform.python_version()}, PyAV {av.__version__}, "
           f"libavcodec {'.'.join(map(str, av.library_versions['libavcodec']))}")
-    print(f"video chip: h264_v4l2m2m {'is' if 'h264_v4l2m2m' in av.codecs_available else 'is not'} in libavcodec, {DEVICE} {'exists' if DEVICE.exists() else 'does not exist'}")
 
 
 def main():
@@ -184,25 +176,23 @@ def main():
 
         pen = Pen(hidden=options.hidden)
         print(f"display: {pen.size[0]} x {pen.size[1]}, {pen.gl.glGetString(RENDERER).decode(errors='replace')}")
-    ways = [("processor", False), ("video chip", True)] if Chip.there() else [("processor", False)]
     results = []
     for size in options.sizes:
         width, height, bits = SIZES[size]
         for rate in options.rates:
             data = clip(width, height, bits, rate)
             print(f"\n{size}: {width} x {height}, {rate} pictures/s, {len(data) * 8 / 2 / 1e6:.1f} Mbit/s", flush=True)
-            for name, chip in ways:
-                best = 0
-                for count in (count for count in COUNTS if count <= options.most):
-                    good, line = measure(data, rate, count, chip, options.seconds, pen)
-                    print(f"  {name:10} {count:2d} videos: {'ok  ' if good else 'NO  '} {line}", flush=True)
-                    if not good:
-                        break
-                    best = count
-                results.append((size, rate, name, best))
+            best = 0
+            for count in (count for count in COUNTS if count <= options.most):
+                good, line = measure(data, rate, count, options.seconds, pen)
+                print(f"  {count:2d} videos: {'ok  ' if good else 'NO  '} {line}", flush=True)
+                if not good:
+                    break
+                best = count
+            results.append((size, rate, best))
     print("\nVideos at the same time in real time:")
-    for size, rate, name, best in results:
-        print(f"  {size:6} {rate:2d} pictures/s  {name:10}  {best}{' or more' if best == max(count for count in COUNTS if count <= options.most) else ''}")
+    for size, rate, best in results:
+        print(f"  {size:6} {rate:2d} pictures/s  {best}{' or more' if best == max(count for count in COUNTS if count <= options.most) else ''}")
     if pen:
         pen.close()
 

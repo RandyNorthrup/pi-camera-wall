@@ -12,7 +12,6 @@ from nacl.public import Box, PrivateKey, PublicKey
 import pytest
 
 from camera_wall import keeper, network, settings, stream
-from camera_wall.decoder import Chip
 from camera_wall.keeper import Keeper
 from camera_wall.seal import Door, _bytes, _text
 from camera_wall.server import Actions, Page
@@ -33,7 +32,6 @@ def own_world(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "FILE", tmp_path / "settings.json")
     monkeypatch.setattr(network, "HOTSPOT", tmp_path / "wifi.json")
     monkeypatch.setattr(network, "_ahead", None)
-    monkeypatch.setattr(Chip, "broken", True)
     monkeypatch.setattr(stream, "FIRST", 0.2)
     monkeypatch.setattr(stream, "STALE", 1.5)
     monkeypatch.setattr(keeper, "FIRST", 0.2)
