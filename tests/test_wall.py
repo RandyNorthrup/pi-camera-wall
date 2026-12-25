@@ -142,7 +142,7 @@ def test_nothing_new_is_not_drawn(show, console, kept):
     wait(ready(wall))
     for camera in console.cameras:
         camera.frozen = True
-    wait(lambda: go(wall, 0.1) or not any(view.stream.live for view in wall.views))
+    wait(lambda: go(wall, 0.1) or not any(view.stream is not None and view.stream.live for view in wall.views))
     wall.pads.idle = 100
     drawn = 0
     for _ in range(100):
