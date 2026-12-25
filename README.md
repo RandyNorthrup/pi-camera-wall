@@ -46,7 +46,7 @@ sudo pi-camera-wall/scripts/install.sh
 
 1. Scan the code on the TV with a phone in the same network. On a computer, open the address next to it and type the six letters and digits.
 2. Choose your console. If it is not in the list, type its address.
-3. Give the wall a key. In the web interface of the console, as an administrator: **Settings → Control Plane → Integrations → Create New API Key**. The console shows it only once, so copy it straight into the page.
+3. Give the wall a key. In the web interface of the console, as an administrator: **Protect → Integrations → Create New API Key** (on some consoles **Settings → Control Plane → Integrations**). The console shows it only once, so copy it straight into the page.
 
 The cameras appear on the TV. On the same page you choose which ones, in which order, and how: all of the same size or the first one large, with or without names, and whether a camera gets large by itself when the doorbell rings or a person is seen. *Show* points at a camera on the TV, so that nobody has to guess which one it is.
 
