@@ -162,7 +162,7 @@ def test_large_and_back_with_a_remote_control(show, kept):
     go(wall, 0.1, "right", "ok")
     view = wall.views[1]
     assert wall.big == view.id
-    wait(lambda: go(wall, 0.1) or view.stream.size == (1920, 1080) and view.stream.live)
+    wait(lambda: go(wall, 0.1) or view.stream is not None and view.stream.size == (1920, 1080) and view.stream.live)
     assert not wall.views[0].streams["low"].visible
     go(wall, 0.5, "right")
     assert wall.big == wall.views[2].id and wall._full
@@ -225,7 +225,8 @@ def test_pages(show, kept, monkeypatch):
     kept.fit = 2
     wait(ready(wall))
     assert len(wall._pages()) == 2 and [view.name for view in wall._here()[0]] == ["Front door", "Parking lot"]
-    kept.look["turn"] = 1.6
+    monkeypatch.setattr(walls, "EARLY", 5.0)    # a slow computer needs its time as well
+    kept.look["turn"] = 5.6
     names = set()
 
     def turned():

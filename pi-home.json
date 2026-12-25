@@ -4,5 +4,6 @@
   "cover": "docs/cover.jpg",
   "command": ["python3", "-u", "-m", "camera_wall"],
   "handover": true,
-  "packages": ["python3-av", "python3-nacl", "python3-websocket"]
+  "packages": ["python3-av", "python3-nacl", "python3-websocket"],
+  "data": [".camera_wall.json"]
 }

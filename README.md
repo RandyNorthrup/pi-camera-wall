@@ -22,11 +22,7 @@ The cameras of your UniFi console on a TV, with a Raspberry Pi. You set it up on
 
 ## Installation
 
-With [Pi Home](https://github.com/RandyNorthrup/pi-home), the home screen for the Raspberry Pi:
-
-```bash
-sudo pi-home/scripts/install.sh https://github.com/RandyNorthrup/pi-camera-wall.git
-```
+With [Pi Home](https://github.com/RandyNorthrup/pi-home), the home screen for the Raspberry Pi: open its Pi Store on the TV, choose Camera Wall and then *Get*. Over SSH, `sudo pi-home/scripts/install.sh pi-camera-wall` does the same.
 
 Then choose Camera Wall on the TV. In the settings of Pi Home, *when the power comes back: the app that was on* makes a display that needs nobody.
 
