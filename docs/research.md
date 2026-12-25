@@ -1,6 +1,6 @@
 # What is known about UniFi Protect, and from where
 
-As of December 2026. Statements are marked with where they come from: **official** (Ubiquiti, Raspberry Pi, Debian), **community** (projects and users that work with it), or **not verified** (it could not be tried here, because there was no real console for the development).
+As of December 2026. Statements are marked with where they come from: **official** (Ubiquiti, Raspberry Pi, Debian), **community** (projects and users that work with it), **tried** (it worked with a real console and a Raspberry Pi 3 Model B+), or **not verified** (it could not be tried here).
 
 ## The interface
 
@@ -15,21 +15,21 @@ As of December 2026. Statements are marked with where they come from: **official
 
 ## The key
 
-The official documentation says for a local console: sign in to the local site, open the section *Integrations*, choose *Create New API Key*, and copy it at once, because it is only shown once. The way there, **Settings → Control Plane → Integrations**, and that it takes an administrator, is from the community ([Home Assistant](https://www.home-assistant.io/integrations/unifiprotect/), uiprotect). Names in the menu can differ between versions. **Not verified** on a real console.
+The official documentation says for a local console: sign in to the local site, open the section *Integrations*, choose *Create New API Key*, and copy it at once, because it is only shown once. The way there, **Settings → Control Plane → Integrations**, and that it takes an administrator, is from the community ([Home Assistant](https://www.home-assistant.io/integrations/unifiprotect/), uiprotect). Names in the menu can differ between versions: on the console that this was **tried** with, it is **Protect → Integrations**.
 
 ## The videos
 
 | Statement | Source |
 |---|---|
 | Links look like `rtsps://CONSOLE:7441/TOKEN?enableSrtp`. | Official: the examples of the documentation |
-| Without `?enableSrtp`, the video comes within the TLS connection without a second encryption. The wall leaves it out for that reason. | Community: this is how [go2rtc](https://github.com/AlexxIT/go2rtc) does it. **Not verified** on a real console |
+| Without `?enableSrtp`, the video comes within the TLS connection without a second encryption. The wall leaves it out for that reason. | Community: this is how [go2rtc](https://github.com/AlexxIT/go2rtc) does it. **Tried** |
 | "Standard" encoding is H.264, "Enhanced" is H.265, in the links as well. | Community: Home Assistant and the forum of Ubiquiti |
 | Size and rate of `low`, `medium` and `high` for each camera. | Not documented. The wall takes what comes and measures its own work |
 | Links to videos have to be switched on in the settings of a camera if the interface cannot do it (*RTSPS* or *Share Livestream*). | Community. The place in the menu is **not verified** |
 
 ## Finding the console
 
-UniFi devices answer a UDP packet `01 00 00 00` on port 10001, sent to everybody or to the group 233.89.188.1. The answer has fields with the name and the model. Ubiquiti does not document this. The wall follows [unifi-discovery](https://github.com/uilibs/unifi-discovery) and then checks whether UniFi Protect answers at that address: `GET /proxy/protect/api` without a sign-in gives 401. **Not verified** on a real console. Typing the address always works.
+UniFi devices answer a UDP packet `01 00 00 00` on port 10001, sent to everybody or to the group 233.89.188.1. The answer has fields with the name and the model. Ubiquiti does not document this. The wall follows [unifi-discovery](https://github.com/uilibs/unifi-discovery) and then checks whether UniFi Protect answers at that address: `GET /proxy/protect/api` without a sign-in gives 401. **Tried**: the console is found within three seconds. Typing the address always works.
 
 ## The Raspberry Pi
 
