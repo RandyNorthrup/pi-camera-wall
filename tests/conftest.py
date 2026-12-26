@@ -32,6 +32,7 @@ def own_world(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "FILE", tmp_path / "settings.json")
     monkeypatch.setattr(network, "HOTSPOT", tmp_path / "wifi.json")
     monkeypatch.setattr(network, "_ahead", None)
+    monkeypatch.delenv("PI_HOME_NETWORK", raising=False)
     monkeypatch.setattr(stream, "FIRST", 0.2)
     monkeypatch.setattr(stream, "STALE", 1.5)
     monkeypatch.setattr(keeper, "FIRST", 0.2)

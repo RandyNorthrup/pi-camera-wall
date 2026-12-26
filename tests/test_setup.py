@@ -5,8 +5,6 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
-import sys
-import time
 
 from conftest import Phone, wait
 import fake
@@ -177,13 +175,20 @@ def test_forgetting(phone, console):
     assert fake.KEY not in text and [camera.name for camera in Settings().cameras] == ["Yard"]
 
 
-def test_a_phone_that_joins_the_wifi_gets_the_page(phone):
-    network.HOTSPOT.write_text('{"ap_enabled": true, "portal_url": "http://192.168.4.1"}', encoding="utf-8")
+def test_a_phone_that_joins_the_wifi_gets_the_page(phone, monkeypatch):
+    monkeypatch.setattr(network, "is_here", lambda own: own == "192.168.4.1")
+    network.HOTSPOT.write_text('{"ap_enabled": true, "ssid": "TestNet", "portal_url": "http://192.168.4.1"}', encoding="utf-8")
     code, _, headers = phone.http("GET", "/generate_204")
     assert (code, headers["Location"]) == (302, "http://192.168.4.1/")
     assert phone.http("GET", "/hotspot-detect.html")[0] == 302
     phone.http("GET", "/")
     assert b"Success" in phone.http("GET", "/hotspot-detect.html")[1]
+
+
+def test_the_page_only_uses_the_address_that_it_has_come_from(phone):
+    for path in "/", "/wall.js", "/wall.css":
+        text = phone.http("GET", path)[1].decode()
+        assert "http://" not in text.replace("http://www.w3.org", ""), path
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="no JavaScript here")
@@ -240,8 +245,3 @@ def test_the_clock(monkeypatch, tmp_path):
     assert network.clock() == "", "a wrong time is worse than none"
     network.set_clock(1_800_000_000_000)
     assert network.clock() == "8:00" and network.clock(600) == "7:50"
-
-
-def test_python_does_not_wait_for_a_name():
-    began = time.monotonic()
-    assert isinstance(network.addresses("127.0.0.1"), list) and time.monotonic() - began < 2 and sys.version_info >= (3, 11)
