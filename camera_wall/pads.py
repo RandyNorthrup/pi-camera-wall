@@ -27,6 +27,7 @@ class Pads:
     def __init__(self):
         self.pads, self.words, self._held = {}, [], {}
         self.pointer, self.click, self.idle = None, False, 0.0
+        self.arrow = False              # whether the pointer is a mouse. A finger needs none
         controller.init()
 
     def handle(self, event):
@@ -39,10 +40,16 @@ class Pads:
             self._press(KEYS.get(event.key))
         elif kind == pygame.KEYUP:
             self._held.pop(KEYS.get(event.key), None)
+        elif kind in (pygame.FINGERDOWN, pygame.FINGERMOTION):          # a touch screen, or the page of Pi Home that shows the display
+            wide, high = pygame.display.get_window_size()
+            self.pointer, self.idle, self.arrow = (event.x * wide, event.y * high), 0.0, False
+            self.click = self.click or kind == pygame.FINGERDOWN
+        elif kind in (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN) and getattr(event, "touch", False):
+            return                      # with a desktop, a finger comes a second time as a mouse
         elif kind == pygame.MOUSEMOTION:
-            self.pointer, self.idle = event.pos, 0.0
+            self.pointer, self.idle, self.arrow = event.pos, 0.0, True
         elif kind == pygame.MOUSEBUTTONDOWN:
-            self.pointer, self.idle = event.pos, 0.0
+            self.pointer, self.idle, self.arrow = event.pos, 0.0, True
             if event.button == 1:
                 self.click = True
             elif event.button == 3:

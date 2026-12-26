@@ -354,7 +354,7 @@ class Wall:
                 self._draw_card()
         if self.panel is not None:
             self._draw_panel(self.panel)
-        if self.pads.pointer is not None and self.pads.idle < 3:
+        if self.pads.arrow and self.pads.idle < 3:
             x, y = self._ours(*self.pads.pointer)
             pen.plate(x, y, 22, 22, 11, TEXT, 0.9)
             pen.plate(x, y, 14, 14, 7, GROUND, 0.95)

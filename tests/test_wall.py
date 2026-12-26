@@ -351,6 +351,19 @@ def test_the_mouse(show, kept):
     wait(lambda: go(wall, 0.05) or wall.big is None)
 
 
+def test_a_finger_makes_a_camera_large(show, kept):
+    wall = show(kept)
+    wait(ready(wall))
+    box = wall._here()[1][2]
+    wide, high = pygame.display.get_window_size()
+    wall.frame(0.01, [SimpleNamespace(type=pygame.FINGERDOWN, x=box.x / wide, y=box.y / high)])
+    assert wall.big == wall.views[2].id and not wall.pads.arrow, "and no pointer is in the way"
+    go(wall, 0.5)
+    wall.frame(0.01, [SimpleNamespace(type=pygame.MOUSEBUTTONDOWN, pos=(5, 5), button=1, touch=True)])
+    go(wall, 0.05)
+    assert wall.big, "with a desktop the same finger comes again as a mouse"
+
+
 @pytest.mark.parametrize("trouble, word", [("key", "does not accept the key"), ("changed", "different certificate"), ("away", "does not answer"), ("old", "local interface")])
 def test_what_is_wrong_with_the_console(show, kept, trouble, word):
     wall = show(kept)
