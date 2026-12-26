@@ -81,7 +81,8 @@ def look(wall):
 
 
 def ready(wall):
-    return lambda: go(wall, 0.05) or wall.views and all(view.stream and view.stream.live for view in wall.views if view.now)
+    """There is a picture of every camera that is there. At first the wall does not know yet which ones are."""
+    return lambda: go(wall, 0.05) or any(view.now for view in wall.views) and all(view.stream and view.stream.live for view in wall.views if view.now)
 
 
 @pytest.mark.parametrize("form, size", [("yuv420p", (640, 360)), ("nv12", (642, 362)), ("yuvj420p", (630, 352)), ("yuv420p", (1280, 720))])
