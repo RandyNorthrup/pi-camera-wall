@@ -57,7 +57,9 @@ class Pads:
         elif kind == pygame.CONTROLLERDEVICEADDED:
             self._plug(event.device_index)
         elif kind == pygame.CONTROLLERDEVICEREMOVED:
-            self.pads.pop(event.instance_id, None)
+            pad = self.pads.pop(event.instance_id, None)
+            if pad is not None:
+                pad.quit()      # pygame keeps its file open otherwise
             self._held.clear()
 
     def _press(self, word):
@@ -70,7 +72,9 @@ class Pads:
     def _plug(self, index):
         try:
             pad = controller.Controller(index)
-            self.pads.setdefault(pad.as_joystick().get_instance_id(), pad)
+            if self.pads.setdefault(pad.as_joystick().get_instance_id(), pad) is not pad:
+                pad.quit()      # SDL tells about those that were there at the start twice
+                return
             log.info("controller: %s", pad.name)
         except pygame.error as error:
             log.warning("cannot use a controller: %s", error)
