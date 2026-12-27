@@ -226,6 +226,16 @@ def test_damaged_settings_leave_the_rest_alone(tmp_path):
         assert not Settings(path).ready
 
 
+def test_a_power_cut_never_leaves_a_copy_of_the_key_for_long(tmp_path):
+    path = tmp_path / "settings.json"
+    for name in "settings.json.0a1b2c3d", "settings.json.new", "settings.json.mine", "other.json.0a1b2c3d":
+        (tmp_path / name).write_text(fake.KEY, encoding="utf-8")
+    again = Settings(path)
+    assert not (tmp_path / "settings.json.0a1b2c3d").exists(), "from an earlier version"
+    again.save()
+    assert sorted(file.name for file in tmp_path.iterdir()) == ["other.json.0a1b2c3d", "settings.json", "settings.json.mine"]
+
+
 @pytest.mark.parametrize("text, host", [("192.168.1.1", ("192.168.1.1", 443)), (" https://Unifi.local/ ", ("unifi.local", 443)), ("10.0.0.1:8443", ("10.0.0.1", 8443)), ("[fe80::1]", ("fe80::1", 443))])
 def test_addresses_as_people_type_them(text, host):
     assert split_host(text) == host

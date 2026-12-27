@@ -27,6 +27,7 @@ LOOK = {                # name: (what is possible, what it is at first)
 }
 PIN = re.compile(r"[0-9a-f]{64}|authority")
 MOST = 64               # cameras
+COPY = re.compile(r"[0-9a-f]{8}")       # how earlier versions called a file that they were writing
 
 
 @dataclass
@@ -85,6 +86,7 @@ class Settings:
         self.look = {name: first for name, (_, first) in LOOK.items()}
         self.fit = 0            # cameras that this computer manages at the same time, once it has turned out. 0: not known
         self.fine = True        # whether it manages better pictures in large tiles
+        self._tidy()
         try:
             data = json.loads(self.path.read_text(encoding="utf-8"))
         except FileNotFoundError:
@@ -93,6 +95,15 @@ class Settings:
             log.warning("cannot read the settings: %s", type(error).__name__)
             return
         self._take(data if isinstance(data, dict) else {})
+
+    def _tidy(self):
+        """Delete copies that a power cut has left while an earlier version was writing. Each had another name, and the key of the console is in all of them."""
+        try:
+            for copy in self.path.parent.glob(f"{self.path.name}.*"):
+                if COPY.fullmatch(copy.name.removeprefix(f"{self.path.name}.")):
+                    copy.unlink()
+        except OSError as error:
+            log.warning("cannot delete an old copy of the settings: %s", type(error).__name__)
 
     def _take(self, data):
         try:
@@ -121,8 +132,9 @@ class Settings:
                 "console": asdict(self.console) if self.console else None, "cameras": [asdict(camera) for camera in self.cameras],
                 "look": self.look, "fit": self.fit, "fine": self.fine,
             }
-            fresh = self.path.with_name(f"{self.path.name}.{secrets.token_hex(4)}")
+            fresh = self.path.with_name(f"{self.path.name}.new")       # always the same name, so that a power cut leaves one copy at most, and only until the next time
             try:
+                fresh.unlink(missing_ok=True)
                 # Nobody else may read it, not even for the moment until it is complete.
                 with os.fdopen(os.open(fresh, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as file:
                     json.dump(data, file)
