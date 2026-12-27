@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pi-camera-wall"
-version = "1.0.0"
+version = "1.1.0"
 description = "Shows the cameras of a UniFi console on a TV with a Raspberry Pi, only within the own network"
 readme = "README.md"
 license = { text = "MIT" }
