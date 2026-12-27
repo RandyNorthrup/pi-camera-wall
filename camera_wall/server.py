@@ -315,6 +315,7 @@ class Handler(BaseHTTPRequestHandler):
 
 class Server(ThreadingHTTPServer):
     daemon_threads, block_on_close = True, False
+    request_queue_size = 64         # who may wait at the door. Usually that is 5, less than one browser opens at once
 
     def handle_error(self, _request, _client):
         log.debug("a request went wrong", exc_info=True)
