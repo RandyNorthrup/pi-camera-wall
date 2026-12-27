@@ -351,6 +351,11 @@ def test_the_mouse(show, kept):
     wait(lambda: go(wall, 0.05) or wall.big is None)
 
 
+def test_the_arrow_of_the_system_is_never_shown(show, kept):
+    show(kept)
+    assert not pygame.mouse.get_visible()
+
+
 def test_a_finger_makes_a_camera_large(show, kept):
     wall = show(kept)
     wait(ready(wall))
