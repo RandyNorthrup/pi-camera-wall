@@ -52,7 +52,7 @@ def pictures(folder, out, count):
     from camera_wall.wall import Wall
 
     out.mkdir(parents=True, exist_ok=True)
-    network.addresses = lambda console="": ["192.168.1.50:8080"]
+    network.look = lambda console="": network.Now(("192.168.1.50:8080",))
     console = prepare(folder, count, True)
     kept, door = Settings(), Door()
     door.code = "K7M2QX"

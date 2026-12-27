@@ -27,7 +27,7 @@ Camera Wall shows pictures from places that matter to somebody. This page says w
 - **The rights of the key.** The documentation of UniFi Protect knows no keys that may only watch. The same key can also change settings, of cameras and of other devices, up to the alarm. The wall only reads, with one exception: for a camera without links it asks the console to create them for the qualities low, medium and high. These links stay on the console until you switch them off there. Whoever knows such a link sees the camera without a password.
 - **Other programs on the Raspberry Pi.** While a video runs, they could connect to its tunnel on `127.0.0.1` if they guess its port and know the link.
 - **Links with `rtsp://`.** They are not encrypted. The page warns about it.
-- **People who see the TV.** Think about what is on it, and who walks by.
+- **People who see the TV.** Think about what is on it, and who walks by. If the Raspberry Pi has a hotspot, its name and password are on the TV together with the codes for the setup page.
 
 ## Recommendations
 

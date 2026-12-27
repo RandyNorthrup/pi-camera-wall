@@ -54,6 +54,11 @@ def options(settings, name, words):
     return act, lambda: words[settings.look[name]]
 
 
+def also(ways):
+    """The addresses in a sentence."""
+    return " or ".join(ways)
+
+
 class Wall:
     """``leave`` becomes True when somebody wants to go back to the home screen."""
 
@@ -66,11 +71,13 @@ class Wall:
         self.page, self.at, self.since, self.turning = 0, 0, time.monotonic(), None     # turning: (to which page, seconds)
         self.big, self.grown = None, 0.0        # the camera that is large, and how far it has grown
         self.until, self.word = None, ""        # when it gets small again by itself, and why it is large
-        self.time, self._drawn, self._code = 0.0, None, (None, None)
+        self.time, self._drawn, self._codes = 0.0, None, {}     # codes: {text: its picture}
         self._videos, self._answered = {}, None
-        self._address = "", -99.0
+        self.net = network.Lookout(lambda: settings.console.host if settings.console else "")
+        self.net.start()
 
     def close(self):
+        self.net.close()
         self.pads.close()
         self.pen.close()
 
@@ -89,13 +96,6 @@ class Wall:
         views = cut[self.page]
         self.at = min(self.at, max(0, len(views) - 1))
         return views, places(len(views), self.settings.look["layout"], W, H)
-
-    def address(self):
-        text, when = self._address
-        if self.time - when > 5 or self.time < when:
-            found = network.addresses(self.settings.console.host if self.settings.console else "")
-            self._address = text, _ = (found[0] if found else ""), self.time
-        return text
 
     # -- what people do ---------------------------------------------------------------------------
     def open(self, view, *, word="", seconds=None):
@@ -246,7 +246,7 @@ class Wall:
         return (
             self.time if moving else int(self.time * 4) if waiting or not self.settings.ready else 0, self.pads.idle < AWAKE, self.pads.idle < 3, self.big, self.page,
             tuple((view.id, view.name, view.stream is not None and view.stream.live) for view in views), self._code_shown(), self.door.code, self._banner(),
-            self.panel and (self.panel.title, self.panel.focus, *(choice.value() for choice in self.panel.choices if choice.value)), self.word, self.address(),
+            self.panel and (self.panel.title, self.panel.focus, *(choice.value() for choice in self.panel.choices if choice.value)), self.word, self.net.now, tuple(self.net.made),
             tuple(self.settings.look.values()),
         )
 
@@ -354,7 +354,7 @@ class Wall:
                 self._draw_card()
         if self.panel is not None:
             self._draw_panel(self.panel)
-        if self.pads.pointer is not None and self.pads.idle < 3:
+        if self.pads.arrow and self.pads.idle < 3:
             x, y = self._ours(*self.pads.pointer)
             pen.plate(x, y, 22, 22, 11, TEXT, 0.9)
             pen.plate(x, y, 14, 14, 7, GROUND, 0.95)
@@ -419,7 +419,7 @@ class Wall:
     def _banner(self):
         keeper = self.keeper
         kind = keeper.trouble if keeper.trouble in ("key", "changed", "old") else "changed" if keeper.video_trouble else ""
-        where = self.address()
+        where = also(self.net.now.ways)
         if not kind:
             if keeper.trouble == "away" and not any(view.stream is not None and view.stream.live for view in self.views):
                 return "The UniFi console does not answer" if where else "No network. Is the network cable connected?"
@@ -428,7 +428,7 @@ class Wall:
             "key": "The UniFi console does not accept the key any more.", "changed": "The UniFi console shows a different certificate than before.",
             "old": "UniFi Protect on the console has no local interface.",
         }[kind]
-        return f"{text} Open {where} to see what to do."
+        return f"{text} Open {where} to see what to do." if where else f"{text} Connect this Raspberry Pi to a network to see what to do."
 
     def _draw_banner(self):
         text = self._banner()
@@ -441,18 +441,27 @@ class Wall:
     def _code_shown(self):
         return self.door.visible and self.settings.ready and not (self.panel and self.panel.code)
 
-    def _qr(self, x, y, size):
-        text = f"http://{self.address()}/#{self.door.code}"
-        if self._code[0] != text:
-            if self._code[1] is not None:
-                self.pen.flush()
-                self.pen.forget(self._code[1])
-            modules = network.qr(text)
-            image = None if modules is None else self.pen.image(np.dstack([np.where(modules, 0, 255)] * 3 + [np.full(modules.shape, 255)]), smooth=False)
-            self._code = text, image
+    def _prepare(self):
+        """Get the pictures of the codes. They are only made again when their text has changed, and never here: that takes a moment."""
+        now, pen = self.net.now, self.pen
+        texts = tuple(self._page(way) for way in now.ways) + ((network.join(now),) if now.portal else ())
+        for text in [text for text in self._codes if text not in texts]:
+            pen.flush()
+            image = self._codes.pop(text)
+            if image is not None:
+                pen.forget(image)
+        for text, rows in self.net.codes(texts).items():
+            if text in texts and text not in self._codes:
+                self._codes[text] = None if rows is None else pen.image(np.dstack([np.where(rows, 0, 255)] * 3 + [np.full(rows.shape, 255)]), smooth=False)
+
+    def _page(self, way):
+        """The text that opens the setup page and brings the code along."""
+        return f"http://{way}/#{self.door.code}"
+
+    def _qr(self, text, x, y, size):
         self.pen.plate(x, y, size, size, 12, (255, 255, 255))
-        if self._code[1] is not None:
-            self.pen.draw(self._code[1], x, y, size - 18, size - 18)
+        if self._codes.get(text) is not None:
+            self.pen.draw(self._codes[text], x, y, size - 18, size - 18)
 
     def _letters(self, x, y, size):
         """The code, with a plate for each letter."""
@@ -463,22 +472,57 @@ class Wall:
             self.pen.text(letter, at, y - 1, size * 0.85, TEXT, bold=True)
 
     def _draw_setup(self):
-        pen, where = self.pen, self.address()
+        pen, now = self.pen, self.net.now
         pen.text("Camera Wall", W / 2, 84, 46, TEXT, bold=True)
-        if not where:
+        self._prepare()
+        if not now.ways:
             pen.text("There is no network yet.", W / 2, 320, 32, TEXT)
             pen.text("Connect this Raspberry Pi with a network cable, or join the Wi-Fi in its settings.", W / 2, 372, 24, SOFT)
             return
-        pen.text("Set it up with a phone or a computer in the same network", W / 2, 142, 26, SOFT)
-        pen.plate(W / 2, 414, 1080, 432, 26, PANEL)
-        self._qr(376, 396, 288)
-        pen.text("Scan this with a phone", 376, 584, 23, SOFT)
-        pen.rect(639, 250, 2, 328, KEY)
-        pen.text("or open in a browser", 916, 258, 23, SOFT)
-        pen.text(where, 916, 310, 38, ACCENT, bold=True, fit=500)
-        pen.text("and type this code", 916, 398, 23, SOFT)
-        self._letters(916, 470, 60)
+        wide = self._wide(now)
+        pen.plate(W / 2, 414, wide, 432, 26, PANEL)
+        if now.portal:
+            pen.text("Set it up with a phone or a computer", W / 2, 142, 26, SOFT)
+            self._draw_ways(now, W / 2 - wide / 2, 424)
+        else:
+            pen.text("Set it up with a phone or a computer in the same " + (f"Wi-Fi:  {now.wifi}" if now.wifi else "network"), W / 2, 142, 26, SOFT, fit=W - 100)
+            self._qr(self._page(now.lan[0]), 376, 396, 288)
+            pen.text("Scan this with a phone", 376, 584, 23, SOFT)
+            pen.rect(639, 250, 2, 328, KEY)
+            pen.text("or open in a browser", 916, 258, 23, SOFT)
+            pen.text(now.lan[0], 916, 310, 38, ACCENT, bold=True, fit=500)
+            pen.text("and type this code", 916, 398, 23, SOFT)
+            self._letters(916, 470, 60)
         pen.text("Press OK for the menu", W / 2, 676, 20, SOFT)
+
+    @staticmethod
+    def _wide(now):
+        """How much room the ways to the setup page need. A phone in the hotspot needs two codes, and one in another network a third one."""
+        return 1080 if not now.portal else 1170 if now.lan else 900
+
+    def _draw_ways(self, now, left, y):
+        """The codes while the hotspot is on, around y, and the letters next to them."""
+        pen = self.pen
+        if now.lan:
+            pen.text(f"Phone in {now.wifi or 'the same network'}", left + 138, y - 180, 23, TEXT, bold=True, fit=246)
+            self._draw_way(self._page(now.lan[0]), left + 138, y, "Open the page", now.lan[0])
+            pen.rect(left + 274, y - 180, 2, 356, KEY)
+            left += 270
+            pen.text("Any other phone", left + 271, y - 180, 23, TEXT, bold=True)
+        self._draw_way(network.join(now), left + 142, y, "1  Join the Wi-Fi", now.ssid, f"Password  {now.password}" if now.password else "")
+        self._draw_way(self._page(now.portal), left + 400, y, "2  Open the page", now.portal)
+        pen.rect(left + 536, y - 180, 2, 356, KEY)
+        pen.text("Or open the address", left + 718, y - 80, 21, SOFT)
+        pen.text("in a browser and type this code", left + 718, y - 50, 21, SOFT, fit=330)
+        self._letters(left + 718, y + 12, 47)
+
+    def _draw_way(self, text, x, y, title, line, detail=""):
+        pen = self.pen
+        pen.text(title, x, y - 142, 21, SOFT)
+        self._qr(text, x, y - 12, 222)
+        pen.text(line, x, y + 124, 23, ACCENT, bold=True, fit=246)
+        if detail:
+            pen.text(detail, x, y + 156, 19, SOFT, fit=246)
 
     def _draw_card(self):
         """Somebody at the setup page has asked for the code."""
@@ -487,12 +531,14 @@ class Wall:
         pen.plate(x, y, 380, 196, 20, PANEL, 0.97)
         pen.text("Code for the setup page", x, y - 62, 23, SOFT)
         self._letters(x, y + 4, 48)
-        pen.text(self.address(), x, y + 68, 20, SOFT, fit=340)
+        pen.text(also(self.net.now.ways) or "No network at the moment", x, y + 68, 20, SOFT, fit=340)
 
     # -- panels ---------------------------------------------------------------------------------------------
-    @staticmethod
-    def _size(panel):
-        return (980 if panel.code else 760), 118 + 66 * len(panel.choices) + (330 if panel.code else 0)
+    def _size(self, panel):
+        now, rows = self.net.now, 118 + 66 * len(panel.choices)
+        if not panel.code:
+            return 760, rows
+        return (self._wide(now), rows + 384) if now.portal else (980, rows + (330 if now.lan else 130))
 
     def _rows(self, panel):
         width, height = self._size(panel)
@@ -506,10 +552,7 @@ class Wall:
         pen.plate(W / 2, H / 2, width, height, 26, PANEL)
         pen.text(panel.title, W / 2, top + 50, 30, TEXT, bold=True, fit=width - 60)
         if panel.code:
-            self._qr(W / 2 - 280, top + 242, 280)
-            pen.text(self.address(), W / 2 + 180, top + 170, 34, ACCENT, bold=True, fit=480)
-            pen.text("Code", W / 2 + 180, top + 232, 22, SOFT)
-            self._letters(W / 2 + 180, top + 300, 58)
+            self._draw_code(top, width)
         for number, (box, choice) in enumerate(zip(self._rows(panel), panel.choices, strict=True)):
             if number == panel.focus:
                 pen.ring(box.x, box.y, box.w, box.h, 14, (RING[0], RING[1], RING[0], RING[1]), thick=4.0, glow=6.0)
@@ -519,3 +562,19 @@ class Wall:
             else:
                 pen.text(choice.label, box.x - box.w / 2 + 24, box.y - 1, 24, TEXT, align=0.0)
                 pen.text(choice.value(), box.x + box.w / 2 - 24, box.y - 1, 24, ACCENT, align=1.0, fit=box.w / 2)
+
+    def _draw_code(self, top, width):
+        """The way to the setup page, in a panel."""
+        pen, now = self.pen, self.net.now
+        self._prepare()
+        if now.portal:
+            self._draw_ways(now, W / 2 - width / 2, top + 278)
+        elif now.lan:
+            self._qr(self._page(now.lan[0]), W / 2 - 280, top + 242, 280)
+            pen.text(f"In the same {f'Wi-Fi:  {now.wifi}' if now.wifi else 'network'}", W / 2 + 180, top + 128, 22, SOFT, fit=480)
+            pen.text(now.lan[0], W / 2 + 180, top + 176, 34, ACCENT, bold=True, fit=480)
+            pen.text("Code", W / 2 + 180, top + 240, 22, SOFT)
+            self._letters(W / 2 + 180, top + 306, 58)
+        else:
+            pen.text("There is no network at the moment.", W / 2, top + 126, 26, TEXT)
+            pen.text("Connect this Raspberry Pi with a network cable or a Wi-Fi. The code then appears here.", W / 2, top + 168, 21, SOFT, fit=width - 60)

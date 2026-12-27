@@ -5,8 +5,6 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
-import sys
-import time
 
 from conftest import Phone, wait
 import fake
@@ -177,13 +175,20 @@ def test_forgetting(phone, console):
     assert fake.KEY not in text and [camera.name for camera in Settings().cameras] == ["Yard"]
 
 
-def test_a_phone_that_joins_the_wifi_gets_the_page(phone):
-    network.HOTSPOT.write_text('{"ap_enabled": true, "portal_url": "http://192.168.4.1"}', encoding="utf-8")
+def test_a_phone_that_joins_the_wifi_gets_the_page(phone, monkeypatch):
+    monkeypatch.setattr(network, "is_here", lambda own: own == "192.168.4.1")
+    network.HOTSPOT.write_text('{"ap_enabled": true, "ssid": "TestNet", "portal_url": "http://192.168.4.1"}', encoding="utf-8")
     code, _, headers = phone.http("GET", "/generate_204")
     assert (code, headers["Location"]) == (302, "http://192.168.4.1/")
     assert phone.http("GET", "/hotspot-detect.html")[0] == 302
     phone.http("GET", "/")
     assert b"Success" in phone.http("GET", "/hotspot-detect.html")[1]
+
+
+def test_the_page_only_uses_the_address_that_it_has_come_from(phone):
+    for path in "/", "/wall.js", "/wall.css":
+        text = phone.http("GET", path)[1].decode()
+        assert "http://" not in text.replace("http://www.w3.org", ""), path
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="no JavaScript here")
@@ -221,6 +226,16 @@ def test_damaged_settings_leave_the_rest_alone(tmp_path):
         assert not Settings(path).ready
 
 
+def test_a_power_cut_never_leaves_a_copy_of_the_key_for_long(tmp_path):
+    path = tmp_path / "settings.json"
+    for name in "settings.json.0a1b2c3d", "settings.json.new", "settings.json.mine", "other.json.0a1b2c3d":
+        (tmp_path / name).write_text(fake.KEY, encoding="utf-8")
+    again = Settings(path)
+    assert not (tmp_path / "settings.json.0a1b2c3d").exists(), "from an earlier version"
+    again.save()
+    assert sorted(file.name for file in tmp_path.iterdir()) == ["other.json.0a1b2c3d", "settings.json", "settings.json.mine"]
+
+
 @pytest.mark.parametrize("text, host", [("192.168.1.1", ("192.168.1.1", 443)), (" https://Unifi.local/ ", ("unifi.local", 443)), ("10.0.0.1:8443", ("10.0.0.1", 8443)), ("[fe80::1]", ("fe80::1", 443))])
 def test_addresses_as_people_type_them(text, host):
     assert split_host(text) == host
@@ -240,8 +255,3 @@ def test_the_clock(monkeypatch, tmp_path):
     assert network.clock() == "", "a wrong time is worse than none"
     network.set_clock(1_800_000_000_000)
     assert network.clock() == "8:00" and network.clock(600) == "7:50"
-
-
-def test_python_does_not_wait_for_a_name():
-    began = time.monotonic()
-    assert isinstance(network.addresses("127.0.0.1"), list) and time.monotonic() - began < 2 and sys.version_info >= (3, 11)

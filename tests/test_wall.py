@@ -38,14 +38,16 @@ def pen():
 
 @pytest.fixture()
 def show(pen, monkeypatch):
-    """Makes a wall."""
-    monkeypatch.setattr(network, "addresses", lambda console="": ["192.168.1.50:8080"])
+    """Makes a wall. ``show.now`` is its network, and ``look`` lets it look there."""
+    monkeypatch.setattr(network, "look", lambda console="": show.now)
+    monkeypatch.setattr(network.Lookout, "start", lambda lookout: None)
     keepers = []
 
     def show(kept, home=True):
         keepers.append(Keeper(kept))
         return Wall(kept, keepers[-1], Door(), home=home, pen=pen)
 
+    show.now = network.Now(("192.168.1.50:8080",))
     yield show
     for keeper in keepers:
         keeper.close()
@@ -66,8 +68,12 @@ def go(wall, seconds, *words):
 
 
 def look(wall):
-    wall._drawn = None
-    assert wall.frame(0)
+    for _ in range(2):  # the network, and then the codes that the wall wants to have
+        wall.net._looked = -99
+        wall.net.step()
+        wall._drawn = None
+        assert wall.frame(0)
+        wall.pen.flush()
     seen = wall.pen.screenshot().astype(int)
     assert wall.pen.gl.glGetError() == 0
     wall.pen.finish()
@@ -75,7 +81,8 @@ def look(wall):
 
 
 def ready(wall):
-    return lambda: go(wall, 0.05) or wall.views and all(view.stream and view.stream.live for view in wall.views if view.now)
+    """There is a picture of every camera that is there. At first the wall does not know yet which ones are."""
+    return lambda: go(wall, 0.05) or any(view.now for view in wall.views) and all(view.stream and view.stream.live for view in wall.views if view.now)
 
 
 @pytest.mark.parametrize("form, size", [("yuv420p", (640, 360)), ("nv12", (642, 362)), ("yuvj420p", (630, 352)), ("yuv420p", (1280, 720))])
@@ -117,9 +124,87 @@ def test_the_way_to_the_setup_page(show):
     assert wall.leave, "back to the home screen, with nothing but arrows and OK"
 
 
-def test_no_network(show, monkeypatch):
-    monkeypatch.setattr(network, "addresses", lambda console="": [])
-    assert look(show(Settings())).std() > 5
+def said(wall, monkeypatch):
+    """Everything that the wall writes from now on."""
+    words, text = [], wall.pen.text
+    monkeypatch.setattr(wall.pen, "text", lambda line, *rest, **more: (words.append(line), text(line, *rest, **more))[1])
+    return words
+
+
+def shows(seen, text, x, y, size):
+    """Whether every square of this code is there."""
+    rows, inner = network.qr(text), size - 18
+    at = (np.arange(len(rows)) + 0.5) * inner / len(rows) - inner / 2
+    return np.array_equal(seen[np.ix_(np.round(y + at).astype(int), np.round(x + at).astype(int))].max(2) < 128, rows)
+
+
+NEAR, PORTAL, HOTSPOT = "192.168.1.50", "192.168.4.1", {"portal": "192.168.4.1", "ssid": "TestNet", "password": "example-password"}
+JOIN = "WIFI:T:WPA;S:TestNet;P:example-password;;"
+
+
+@pytest.mark.parametrize("panel", [False, True], ids=["the first screen", "the menu"])
+def test_every_network_has_a_code_that_works_there(show, request, monkeypatch, panel):
+    wall = show(request.getfixturevalue("kept") if panel else Settings())
+    if panel:
+        wall._setup()
+    wall.door.code = "K7M2QX"
+    words, y = said(wall, monkeypatch), 412
+    page = f"http://{NEAR}/#K7M2QX", f"http://{PORTAL}/#K7M2QX"
+    show.now = network.Now((NEAR,), "Home")
+    seen = look(wall)
+    assert shows(seen, page[0], *((360, 345, 280) if panel else (376, 396, 288))) and any(line.endswith("same Wi-Fi:  Home") for line in words) and NEAR in words
+    show.now = network.Now((NEAR,), "Home", **HOTSPOT)
+    words.clear()
+    seen = look(wall)
+    y = 360 - 568 / 2 + 278 - 12 if panel else 412
+    assert shows(seen, page[0], 193, y, 222) and shows(seen, JOIN, 467, y, 222) and shows(seen, page[1], 725, y, 222)
+    assert {"Phone in Home", "Any other phone", NEAR, PORTAL, "TestNet", "Password  example-password"} <= set(words)
+    show.now = network.Now(**HOTSPOT)
+    words.clear()
+    seen = look(wall)
+    assert shows(seen, JOIN, 332, y, 222) and shows(seen, page[1], 590, y, 222) and NEAR not in words
+    show.now = network.Now()
+    words.clear()
+    look(wall)
+    assert not wall._codes and any("There is no network" in line for line in words) and not any("192.168" in line for line in words)
+
+
+def test_the_codes_stay_until_their_text_changes(show):
+    wall = show(Settings())
+    show.now = network.Now((NEAR,), **HOTSPOT)
+    look(wall)
+    before = dict(wall._codes)
+    look(wall)
+    assert len(before) == 3 and all(wall._codes[text] is picture for text, picture in before.items())
+    wall.door.code = "AAAAAA"
+    look(wall)
+    assert len(wall._codes) == 3 and wall._codes[JOIN] is before[JOIN], "only the two with the letters are new"
+
+
+def test_a_change_of_the_network_is_drawn(show):
+    wall = show(Settings())
+    look(wall)
+    assert not wall.frame(0), "nothing moves"
+    show.now = network.Now((NEAR,), "Home")
+    wall.net._looked = -99
+    wall.net.step()
+    assert wall.frame(0), "and then once more, as soon as the new code is ready"
+    wall.net.step()
+    assert wall.frame(0) and not wall.frame(0)
+
+
+def test_drawing_never_looks_at_the_network(show, monkeypatch):
+    wall = show(Settings())
+    look(wall)
+
+    def never(*_):
+        raise AssertionError("the videos would wait for this")
+
+    for name in "look", "qr", "_own", "is_here", "links":
+        monkeypatch.setattr(network, name, never)
+    wall.door.code = "AAAAAA"
+    wall._drawn = None
+    assert wall.frame(0)
 
 
 def test_the_wall(show, console, kept):
@@ -266,11 +351,28 @@ def test_the_mouse(show, kept):
     wait(lambda: go(wall, 0.05) or wall.big is None)
 
 
+def test_a_finger_makes_a_camera_large(show, kept):
+    wall = show(kept)
+    wait(ready(wall))
+    box = wall._here()[1][2]
+    wide, high = pygame.display.get_window_size()
+    wall.frame(0.01, [SimpleNamespace(type=pygame.FINGERDOWN, x=box.x / wide, y=box.y / high)])
+    assert wall.big == wall.views[2].id and not wall.pads.arrow, "and no pointer is in the way"
+    go(wall, 0.5)
+    wall.frame(0.01, [SimpleNamespace(type=pygame.MOUSEBUTTONDOWN, pos=(5, 5), button=1, touch=True)])
+    go(wall, 0.05)
+    assert wall.big, "with a desktop the same finger comes again as a mouse"
+
+
 @pytest.mark.parametrize("trouble, word", [("key", "does not accept the key"), ("changed", "different certificate"), ("away", "does not answer"), ("old", "local interface")])
 def test_what_is_wrong_with_the_console(show, kept, trouble, word):
     wall = show(kept)
     wall.keeper.trouble = trouble
-    assert word in wall._banner()
+    wall.net.step()
+    assert word in wall._banner() and (trouble == "away" or "Open 192.168.1.50:8080 to see" in wall._banner())
+    show.now, wall.net._looked = network.Now(), -99
+    wall.net.step()
+    assert "etwork" in wall._banner() and "Open" not in wall._banner()
 
 
 # -- places on the display --------------------------------------------------------------------------
