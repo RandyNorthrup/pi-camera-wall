@@ -62,6 +62,8 @@ The codes always fit the network that the Raspberry Pi has at that moment: a cab
 | The next camera, while one is large | Left, right | Left, right | |
 | Menu | Back (Esc) | B / ○ or Start | Right click |
 
+With [Pi Home](https://github.com/RandyNorthrup/pi-home) you can also see and control the wall on a phone, a tablet or a computer: open the address of the Raspberry Pi and tap *See the wall on this screen*.
+
 If there are more cameras than fit, the wall has pages that turn by themselves.
 
 ## How many cameras

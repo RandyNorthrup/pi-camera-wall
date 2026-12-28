@@ -8,6 +8,7 @@ link to a video or a picture of a camera.
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import logging
+import os
 from pathlib import Path
 import re
 import threading
@@ -259,7 +260,8 @@ class Handler(BaseHTTPRequestHandler):
             file, kind = FILES[path]
             self.send(file.read_bytes(), kind)
         elif path == "/api/hello":
-            self.json({"key": page.door.public, "ready": page.actions.settings.ready, "shown": page.door.visible})
+            # "picture": where Pi Home shows this display on a phone. It asks for a proof of its own there.
+            self.json({"key": page.door.public, "ready": page.actions.settings.ready, "shown": page.door.visible, "picture": os.environ.get("PI_HOME_WATCH_PAGE", "")})
         else:
             self.json({"error": "There is no such page"}, 404)
 
