@@ -129,7 +129,6 @@ class Pen:
     def __init__(self, size=None, *, hidden=False):
         self.size = size or (size_of_display() if not hidden else (W, H))
         self.gl = gl = G.open_context(*self.size, hidden=hidden)
-        pygame.mouse.set_visible(False)     # the arrow of the system would lie in a corner all the time. The wall draws a pointer of its own
         self.scale = min(self.size[0] / W, self.size[1] / H)    # pixels of the display for one of ours
         log.info("renderer: %s", gl.glGetString(G.RENDERER).decode(errors="replace"))
         self._program = self._build(_VERTEX, _FRAGMENT)

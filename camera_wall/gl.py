@@ -96,6 +96,9 @@ def open_context(width, height, *, hidden=False, vsync=True):
     """Create the ES 2.0 window and return its bound entry points."""
     if not pygame.display.get_init():
         pygame.display.init()
+    # Before the window: SDL shows an arrow with it, and moves it. On a display that is still off, because the app
+    # before us has crashed, that crashes the graphics driver of the Raspberry Pi, and only the plug helps then.
+    pygame.mouse.set_visible(False)
     for key, value in (
         (pygame.GL_CONTEXT_PROFILE_MASK, pygame.GL_CONTEXT_PROFILE_ES),
         (pygame.GL_CONTEXT_MAJOR_VERSION, 2),
