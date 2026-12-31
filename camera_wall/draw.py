@@ -52,6 +52,14 @@ _PAIRS = "texture2D(t1, vec2(min(uv.x * part.z, part.w), uv.y)).ra"
 OLD, NEW = (1.402, 0.3441, 0.7141, 1.772), (1.5748, 0.1873, 0.4681, 1.8556)
 
 
+def covers(word):
+    """How much of each pixel the letters cover, from 0 to 255. array_alpha of pygame takes ten times as long, and a new page has many words at once."""
+    try:
+        return pygame.surfarray.pixels_alpha(word).T.copy()
+    except ValueError:      # without an alpha of its own
+        return pygame.surfarray.array_alpha(word).T
+
+
 class Video:
     """The newest picture of a video, in the three parts that a decoder delivers."""
 
@@ -312,7 +320,7 @@ class Pen:
         if image is None:
             if (size, bold) not in self._fonts:
                 self._fonts[size, bold] = pygame.font.Font(str(ASSETS / f"MPLUS1p-{'Bold' if bold else 'Medium'}.ttf"), size)
-            alpha = pygame.surfarray.array_alpha(self._fonts[size, bold].render(text, True, (255, 255, 255))).T
+            alpha = covers(self._fonts[size, bold].render(text, True, (255, 255, 255)))
             image = self._words[key] = self.image(np.pad(alpha, 1))
             if len(self._words) > 120:
                 _, old = self._words.popitem(last=False)

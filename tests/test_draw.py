@@ -1,6 +1,7 @@
 """What is drawn of our own."""
 
 import numpy as np
+import pygame
 import pytest
 
 from camera_wall import draw
@@ -17,3 +18,10 @@ def test_a_frame_from_one_corner_is_the_whole_frame(width, height, radius):
     whole, quick = (np.maximum(line, shine) * 255).astype(np.uint8), draw.ring(width, height, radius, thick, glow)
     assert quick.shape == whole.shape and quick.max() > 200
     assert np.abs(quick.astype(int) - whole).max() <= 1
+
+
+@pytest.mark.parametrize("text", ["Radio Paradise", "\u00c4gypt, 7", " ", "i", ""])
+def test_words_look_as_pygame_has_them(text):
+    pygame.font.init()
+    word = pygame.font.Font(None, 31).render(text, True, (255, 255, 255))
+    assert np.array_equal(draw.covers(word), pygame.surfarray.array_alpha(word).T)
