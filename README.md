@@ -19,7 +19,7 @@ The cameras of your UniFi console on a TV, with a Raspberry Pi. You set it up on
 - A UniFi console with UniFi Protect 5.3 or newer, and an administrator of it for one minute. Older consoles and cameras of other makers work through [links](#cameras-by-link).
 - A Raspberry Pi with Raspberry Pi OS Lite, version 13, in the same network as the console, best with a cable. How many cameras it shows at the same time depends on the model: [measure it](#how-many-cameras).
 - A TV.
-- A power supply that is made for your Raspberry Pi, such as 5.1 V with 2.5 A for a 3 B+. With too little power the Pi slows down to less than half, and the wall begins to stutter. Many chargers for phones and tablets are too weak.
+- A power supply that is made for your Raspberry Pi, such as 5.1 V with 2.5 A for a 3 B+. With too little power the Pi slows down to less than half, and the wall begins to stutter. Use a short cable: a long, thin or worn one takes voltage away.
 
 ## Installation
 
@@ -90,7 +90,7 @@ sudo systemctl start pi-home
 | The console does not accept the key | Make a new one, as in step 3. |
 | The certificate has changed | Normal after a reset or a new console. Compare the fingerprint and confirm it at the setup page. If nothing has been changed, find out who answers at that address before you confirm. |
 | The console does not show this video | In UniFi Protect, open the settings of the camera and switch on RTSPS (in some versions *Share Livestream*) for all qualities. |
-| It stutters, although fewer cameras than measured are on | Most often the power supply is too weak. [Pi Home](https://github.com/RandyNorthrup/pi-home#power) shows a bolt then, and tests it under *Settings → Power supply*. |
+| It stutters, although fewer cameras than measured are on | Often the power supply or its cable is too weak. [Pi Home](https://github.com/RandyNorthrup/pi-home#power) shows a bolt then, and tests it under *Settings → Power supply*. |
 | This video is too large | It has more than 1920 × 1080 pixels, which is the most for a Raspberry Pi up to 3. |
 
 `journalctl -u pi-home -f` (or `-u camera-wall`) shows what happens. It never contains keys, links or names of cameras.
