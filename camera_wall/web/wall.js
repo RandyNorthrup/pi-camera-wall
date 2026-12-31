@@ -71,7 +71,10 @@ async function stillHere() {
     location.replace("/");
     await new Promise(() => {});
   }
-  return answer.json();
+  const hello = await answer.json();
+  $("picture").hidden = !hello.picture;
+  $("picture").href = `//${location.hostname}${hello.picture || "/"}`;
+  return hello;
 }
 
 let hiding = 0;
@@ -339,7 +342,7 @@ $("show-code").onclick = () => attempt(async () => {
 });
 const code = /^#([A-Z0-9]{6})$/i.exec(location.hash)?.[1] ?? "";
 if (code) history.replaceState(null, "", "/");
-if (line && !code) attempt(refresh); else enter(code);
+if (line && !code) { attempt(refresh); stillHere().catch(() => {}); } else enter(code);
 setInterval(() => {
   if (!document.hidden && line && !$("wall").hidden) refresh().catch((reason) => (reason instanceof Outside ? enter() : ($("state").textContent = "No connection")));
 }, 3000);

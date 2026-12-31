@@ -23,7 +23,16 @@ def test_the_page_and_its_parts(phone):
     assert "<script>" not in html and " style=" not in html and " onclick=" not in html
     for path in "/../settings.py", "/settings.json", "/api/do", "/wall.py":
         assert phone.http("GET", path)[0] == 404, "Pi Home answers like this as well, and the page follows it"
-    assert set(json.loads(phone.http("GET", "/api/hello")[1])) == {"key", "ready", "shown"}, "nothing about cameras before the code"
+    assert set(json.loads(phone.http("GET", "/api/hello")[1])) == {"key", "ready", "shown", "picture"}, "nothing about cameras before the code"
+
+
+def test_the_page_leads_to_the_picture_of_pi_home(phone, monkeypatch):
+    monkeypatch.delenv("PI_HOME_WATCH_PAGE", raising=False)
+    assert json.loads(phone.http("GET", "/api/hello")[1])["picture"] == ""
+    monkeypatch.setenv("PI_HOME_WATCH_PAGE", ":8082/")
+    assert json.loads(phone.http("GET", "/api/hello")[1])["picture"] == ":8082/"
+    html = phone.http("GET", "/")[1].decode()
+    assert html.index('id="picture"') < html.index("<main"), "it is the first thing on the page"
 
 
 def test_from_nothing_to_the_wall(phone, console, monkeypatch):

@@ -52,6 +52,14 @@ _PAIRS = "texture2D(t1, vec2(min(uv.x * part.z, part.w), uv.y)).ra"
 OLD, NEW = (1.402, 0.3441, 0.7141, 1.772), (1.5748, 0.1873, 0.4681, 1.8556)
 
 
+def covers(word):
+    """How much of each pixel the letters cover, from 0 to 255. array_alpha of pygame takes ten times as long, and a new page has many words at once."""
+    try:
+        return pygame.surfarray.pixels_alpha(word).T.copy()
+    except ValueError:      # without an alpha of its own
+        return pygame.surfarray.array_alpha(word).T
+
+
 class Video:
     """The newest picture of a video, in the three parts that a decoder delivers."""
 
@@ -96,7 +104,7 @@ class Image:
     def __init__(self, gl, pixels, *, smooth=True):
         """``pixels``: premultiplied RGBA, or (height, width) of white with this opacity."""
         if pixels.ndim == 2:
-            pixels = np.repeat(pixels[:, :, None], 4, axis=2)
+            pixels = (pixels.astype(np.uint32, order="C") * 0x01010101).view(np.uint8).reshape(*pixels.shape, 4)       # much faster than np.repeat, and every word goes this way
         pixels = np.ascontiguousarray(pixels, np.uint8)
         self.height, self.width = pixels.shape[:2]
         self.name = gl.one(gl.glGenTextures)
@@ -116,6 +124,20 @@ def far(width, height, box_w, box_h, radius):
     return np.hypot(np.maximum(x, 0), np.maximum(y, 0)) + np.minimum(np.maximum(x, y), 0) - radius
 
 
+def ring(width, height, radius, thick, glow):
+    """A frame around a box, and its shine, from 0 to 255. Only one corner is worked out, the rest repeats it: the whole of a line of a
+    list took a fifth of a second."""
+    much, side = int(glow + thick) + 2, radius + 1      # what is outside the box, and how far a corner goes into it
+    wide, high = width + 2 * much, height + 2 * much
+    out = far(2 * (much + side), 2 * (much + side), 2 * side, 2 * side, radius)[:min(much + side, (high + 1) // 2), :min(much + side, (wide + 1) // 2)]
+    line = np.clip(out + 0.5, 0, 1) * np.clip(thick + 0.5 - out, 0, 1)
+    shine = np.clip(out + 0.5, 0, 1) * np.exp(-np.maximum(out - thick, 0) / glow * 3) * 0.45 * np.clip((much - out) / 4, 0, 1)
+    part = (np.maximum(line, shine) * 255).astype(np.uint8)
+    part = np.pad(part, ((0, (high + 1) // 2 - part.shape[0]), (0, (wide + 1) // 2 - part.shape[1])), mode="edge")
+    part = np.vstack((part, part[:high // 2][::-1]))
+    return np.hstack((part, part[:, :wide // 2][:, ::-1]))
+
+
 def size_of_display():
     """Pixels to draw. A 4K television makes the rest itself."""
     pygame.display.init()
@@ -129,7 +151,6 @@ class Pen:
     def __init__(self, size=None, *, hidden=False):
         self.size = size or (size_of_display() if not hidden else (W, H))
         self.gl = gl = G.open_context(*self.size, hidden=hidden)
-        pygame.mouse.set_visible(False)     # the arrow of the system would lie in a corner all the time. The wall draws a pointer of its own
         self.scale = min(self.size[0] / W, self.size[1] / H)    # pixels of the display for one of ours
         log.info("renderer: %s", gl.glGetString(G.RENDERER).decode(errors="replace"))
         self._program = self._build(_VERTEX, _FRAGMENT)
@@ -283,15 +304,11 @@ class Pen:
         """A frame around a box, with a color for each corner."""
         s = self.scale
         key = round(w * s), round(h * s), round(radius * s), thick * s, glow * s
-        image, thick, glow = self._rings.get(key), thick * s, glow * s
+        image = self._rings.get(key)
         if image is None:
             if len(self._rings) > 40:  # every camera has its own, as long as the wall stays as it is
                 self.forget(self._rings.pop(next(iter(self._rings))))
-            much = int(glow + thick) + 2
-            out = far(key[0] + 2 * much, key[1] + 2 * much, w * s, h * s, radius * s)
-            line = np.clip(out + 0.5, 0, 1) * np.clip(thick + 0.5 - out, 0, 1)
-            shine = np.clip(out + 0.5, 0, 1) * np.exp(-np.maximum(out - thick, 0) / glow * 3) * 0.45 * np.clip((much - out) / 4, 0, 1)
-            image = self._rings[key] = self.image((np.maximum(line, shine) * 255).astype(np.uint8))
+            image = self._rings[key] = self.image(ring(*key))
         w, h = image.width / s, image.height / s
         self._add(image, x - w / 2, y - h / 2, x + w / 2, y + h / 2, [self._tint(color, alpha) for color in colors])
 
@@ -303,7 +320,7 @@ class Pen:
         if image is None:
             if (size, bold) not in self._fonts:
                 self._fonts[size, bold] = pygame.font.Font(str(ASSETS / f"MPLUS1p-{'Bold' if bold else 'Medium'}.ttf"), size)
-            alpha = pygame.surfarray.array_alpha(self._fonts[size, bold].render(text, True, (255, 255, 255))).T
+            alpha = covers(self._fonts[size, bold].render(text, True, (255, 255, 255)))
             image = self._words[key] = self.image(np.pad(alpha, 1))
             if len(self._words) > 120:
                 _, old = self._words.popitem(last=False)

@@ -4,6 +4,8 @@
   "cover": "docs/cover.jpg",
   "command": ["python3", "-u", "-m", "camera_wall"],
   "handover": true,
+  "colors": {"ground": "#282a2f", "accent": "#5cc8fa"},
+  "controls": {"way": "cross", "menu": true, "buttons": {"a": "OK", "b": "Menu"}},
   "packages": ["python3-av", "python3-nacl", "python3-websocket"],
   "data": [".camera_wall.json"]
 }
